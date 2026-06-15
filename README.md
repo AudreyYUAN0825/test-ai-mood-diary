@@ -1,14 +1,18 @@
 # MoodInk · AI 情绪日记本
 
-一个纯 HTML、CSS、JavaScript 实现的本地情绪日记。
+一个纯 HTML、CSS、JavaScript 实现的 AI 情绪日记。
 
 ## 使用
 
 1. 使用现代浏览器直接打开 `index.html`。
-2. 写下不少于 10 个字，点击“分析情绪”。
+2. 点击右上角设置按钮，填入 DeepSeek API Key。
+3. 在右上角选择“中文”或“EN”，用对应语言写下不少于 10 个字符。
+4. 点击“分析情绪”。
 
-应用使用内置中文情绪分析器，不需要 API Key，也不会产生接口费用。
-日记内容和分析过程均保留在当前浏览器中，不会发送给外部服务。
+日记内容保存在浏览器 IndexedDB，API Key 保存在 localStorage。仅在进行情绪分析时，当前日记正文会发送给 DeepSeek API。
+输入语言偏好会保存在当前浏览器中，AI 洞察和关键词会使用所选语言返回。
+
+API Base URL 为 `https://api.deepseek.com`，当前分析模型为 `deepseek-v4-flash`。请求使用 OpenAI 兼容的 Chat Completions `messages` 结构和 JSON mode。
 
 ## 本地预览
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
-  <title>MoodInk · 智能情绪日记本</title>
+  <title>MoodInk · AI 情绪日记本</title>
   <style>
     :root {
       --paper: #f5f0e7;
@@ -120,9 +120,47 @@
     .header-meta {
       display: flex;
       align-items: center;
-      gap: 28px;
+      gap: 18px;
       color: var(--muted);
       font-size: 13px;
+    }
+
+    .language-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      background: rgba(255, 253, 248, .48);
+    }
+
+    .language-option {
+      min-width: 43px;
+      height: 30px;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 99px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .04em;
+      cursor: pointer;
+      transition: color .2s ease, background .2s ease, box-shadow .2s ease;
+    }
+
+    .language-option:hover { color: var(--moss-dark); }
+
+    .language-option.active {
+      color: #f9f7f0;
+      background: var(--moss-dark);
+      box-shadow: 0 4px 12px rgba(41, 72, 61, .18);
+    }
+
+    .language-option:focus-visible {
+      outline: 2px solid rgba(65, 103, 89, .45);
+      outline-offset: 2px;
     }
 
     .entry-total strong {
@@ -875,7 +913,7 @@
       .app-shell { height: auto; min-height: 100vh; grid-template-rows: 74px auto auto; }
       .header { padding: 0 20px; }
       .brand-name span, .current-date, .privacy-note { display: none; }
-      .header-meta { gap: 14px; }
+      .header-meta { gap: 12px; }
       .workspace { display: block; }
       .writing-room { padding: 34px 20px 42px; overflow: visible; }
       .day-title { font-size: 38px; }
@@ -892,6 +930,7 @@
       .brand-mark { width: 36px; height: 36px; }
       .brand-name { font-size: 20px; }
       .entry-total { display: none; }
+      .language-option { min-width: 38px; padding: 0 8px; }
       .writing-room { padding-top: 27px; }
       .day-title { font-size: 34px; }
       .day-prompt { margin-bottom: 20px; }
@@ -926,6 +965,10 @@
       <div class="header-meta">
         <span class="current-date" id="headerDate"></span>
         <span class="entry-total"><strong id="entryCount">0</strong>篇记录</span>
+        <div class="language-switch" role="group" aria-label="日记输入语言">
+          <button class="language-option active" type="button" data-input-language="zh" aria-pressed="true">中文</button>
+          <button class="language-option" type="button" data-input-language="en" aria-pressed="false">EN</button>
+        </div>
         <button class="icon-button" id="settingsButton" aria-label="打开设置" title="设置">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
@@ -940,9 +983,9 @@
         <div class="writing-wrap">
           <div class="day-kicker" id="dayKicker">TODAY · MONDAY</div>
           <h1 class="day-title" id="dayTitle">六月十五日</h1>
-          <p class="day-prompt">此刻，心里是什么天气？</p>
+          <p class="day-prompt" id="dayPrompt">此刻，心里是什么天气？</p>
 
-          <section class="editor-card" aria-label="写日记">
+          <section class="editor-card" id="editorCard" aria-label="写日记">
             <textarea id="journalInput" maxlength="2000" placeholder="慢慢写下来。不必完整，也不必正确……" aria-label="日记正文"></textarea>
             <div class="editor-actions">
               <span class="count" id="wordCount">0 / 2000</span>
@@ -1006,13 +1049,15 @@
         </div>
         <button class="close-button" data-close="settingsModal" aria-label="关闭">×</button>
       </div>
-      <span class="field-label">本地情绪分析</span>
+      <label class="field-label" for="apiKeyInput">DeepSeek API Key</label>
+      <input class="field-input" id="apiKeyInput" type="password" autocomplete="off" placeholder="sk-••••••••">
       <p class="field-help">
-        已启用，无需 API Key，也不会产生接口费用。所有分析均在当前浏览器内完成，
-        日记正文不会发送给 OpenAI、Anthropic 或其他外部服务。
+        Key 仅保存在当前浏览器的 localStorage，不会写入日记数据库。分析时，
+        当前日记正文会直接发送至 DeepSeek API。请勿在共享设备上保存 Key。
       </p>
       <div class="settings-actions">
-        <button class="primary-action" data-close="settingsModal">知道了</button>
+        <button class="primary-action" id="saveSettingsButton">保存设置</button>
+        <button class="secondary-action" id="toggleKeyButton">显示 Key</button>
       </div>
       <div class="danger-zone">
         <h3>清空本地日记</h3>
@@ -1075,42 +1120,63 @@
 
   <script>
     const EMOTIONS = {
-      "开心": { color: "var(--happy)", emoji: "☀️" },
-      "平静": { color: "var(--calm)", emoji: "🌿" },
-      "悲伤": { color: "var(--sad)", emoji: "🌧️" },
-      "焦虑": { color: "var(--anxious)", emoji: "🌪️" },
-      "愤怒": { color: "var(--angry)", emoji: "🔥" },
-      "感恩": { color: "var(--grateful)", emoji: "🌸" },
-      "迷茫": { color: "var(--lost)", emoji: "🌫️" },
-      "兴奋": { color: "var(--excited)", emoji: "✨" }
+      "开心": { color: "var(--happy)", emoji: "☀️", en: "Joyful" },
+      "平静": { color: "var(--calm)", emoji: "🌿", en: "Calm" },
+      "悲伤": { color: "var(--sad)", emoji: "🌧️", en: "Sad" },
+      "焦虑": { color: "var(--anxious)", emoji: "🌪️", en: "Anxious" },
+      "愤怒": { color: "var(--angry)", emoji: "🔥", en: "Angry" },
+      "感恩": { color: "var(--grateful)", emoji: "🌸", en: "Grateful" },
+      "迷茫": { color: "var(--lost)", emoji: "🌫️", en: "Uncertain" },
+      "兴奋": { color: "var(--excited)", emoji: "✨", en: "Excited" }
     };
 
     const DB_NAME = "moodink-db";
     const DB_VERSION = 1;
     const STORE_NAME = "entries";
     const PAGE_SIZE = 20;
+    const API_KEY_STORAGE = "moodink-deepseek-api-key";
     const DRAFT_STORAGE = "moodink-draft";
-
-    const EMOTION_RULES = {
-      "开心": ["开心", "高兴", "快乐", "满足", "顺利", "成功", "喜欢", "幸福", "轻松", "好消息", "笑", "棒", "不错"],
-      "平静": ["平静", "安静", "踏实", "放松", "稳定", "日常", "普通", "散步", "休息", "慢慢", "自在", "安心"],
-      "悲伤": ["难过", "伤心", "失落", "遗憾", "想念", "孤独", "哭", "离开", "失去", "低落", "委屈", "心痛"],
-      "焦虑": ["焦虑", "担心", "紧张", "压力", "害怕", "不安", "失眠", "来不及", "怎么办", "万一", "烦躁", "恐惧"],
-      "愤怒": ["生气", "愤怒", "气死", "讨厌", "不公平", "过分", "冒犯", "争吵", "崩溃", "受够", "可恶", "火大"],
-      "感恩": ["感谢", "感恩", "谢谢", "温暖", "陪伴", "帮助", "幸运", "珍惜", "感动", "照顾", "支持", "善意"],
-      "迷茫": ["迷茫", "困惑", "不知道", "没方向", "怀疑", "纠结", "选择", "意义", "为什么", "未来", "怎么办才好"],
-      "兴奋": ["兴奋", "期待", "迫不及待", "新开始", "太棒了", "激动", "惊喜", "挑战", "出发", "终于", "明天", "计划"]
-    };
-
-    const EMOTION_INSIGHTS = {
-      "开心": "这份喜悦正让你重新充满能量",
-      "平静": "你正在与当下安静地相处",
-      "悲伤": "有些失落正在等待被温柔接住",
-      "焦虑": "不确定感正在占据你的注意力",
-      "愤怒": "你的边界或期待可能被触碰了",
-      "感恩": "你正敏锐地感受到生活的善意",
-      "迷茫": "你在寻找一个更清晰的方向",
-      "兴奋": "新的可能正在点亮你的期待"
+    const INPUT_LANGUAGE_STORAGE = "moodink-input-language";
+    const API_BASE_URL = "https://api.deepseek.com";
+    const MODEL = "deepseek-v4-flash";
+    const INPUT_LANGUAGES = {
+      zh: {
+        htmlLang: "zh-CN",
+        prompt: "此刻，心里是什么天气？",
+        placeholder: "慢慢写下来。不必完整，也不必正确……",
+        inputLabel: "日记正文（中文）",
+        editorLabel: "用中文写日记",
+        analyze: "分析情绪",
+        analyzing: "正在感受…",
+        defaultInsight: "这一刻值得被认真看见",
+        defaultKeywords: ["此刻", "觉察", "心情"],
+        systemPrompt: `你是一个中文情绪分析助手。用户会输入中文日记。只输出以下格式的纯JSON，不要任何解释或markdown：
+{
+  "label": "开心|平静|悲伤|焦虑|愤怒|感恩|迷茫|兴奋 之一",
+  "intensity": 1到5的整数,
+  "insight": "中文的一句话洞察，直指状态本质，不超过20字",
+  "keywords": ["中文词1", "中文词2", "中文词3"]
+}`
+      },
+      en: {
+        htmlLang: "en",
+        prompt: "What is the weather inside you right now?",
+        placeholder: "Write it down slowly. It does not need to be complete or perfect...",
+        inputLabel: "Journal entry in English",
+        editorLabel: "Write a journal entry in English",
+        analyze: "Analyze mood",
+        analyzing: "Listening...",
+        defaultInsight: "This moment deserves to be noticed.",
+        defaultKeywords: ["present", "awareness", "mood"],
+        systemPrompt: `You are an emotion analysis assistant. The user will write a journal entry in English. Return only valid JSON in this exact shape, with no explanation or markdown:
+{
+  "label": "开心|平静|悲伤|焦虑|愤怒|感恩|迷茫|兴奋",
+  "intensity": an integer from 1 to 5,
+  "insight": "one concise insight in English, no more than 80 characters",
+  "keywords": ["English keyword 1", "English keyword 2", "English keyword 3"]
+}
+The label must remain one of the listed Chinese values for application compatibility.`
+      }
     };
 
     const state = {
@@ -1118,6 +1184,8 @@
       visibleCount: PAGE_SIZE,
       analyzing: false,
       pendingContent: "",
+      pendingLanguage: "zh",
+      inputLanguage: "zh",
       selectedManualEmotion: "平静"
     };
 
@@ -1212,6 +1280,35 @@
       return `--emotion-color: ${EMOTIONS[label]?.color || EMOTIONS["平静"].color}`;
     }
 
+    function emotionDisplayLabel(label, language = "zh") {
+      return language === "en" ? EMOTIONS[label]?.en || label : label;
+    }
+
+    function applyInputLanguage(language, announce = false) {
+      const nextLanguage = INPUT_LANGUAGES[language] ? language : "zh";
+      const copy = INPUT_LANGUAGES[nextLanguage];
+      state.inputLanguage = nextLanguage;
+      localStorage.setItem(INPUT_LANGUAGE_STORAGE, nextLanguage);
+      elements.input.lang = copy.htmlLang;
+      elements.input.placeholder = copy.placeholder;
+      elements.input.setAttribute("aria-label", copy.inputLabel);
+      elements.input.spellcheck = nextLanguage === "en";
+      $("#editorCard").setAttribute("aria-label", copy.editorLabel);
+      $("#dayPrompt").textContent = copy.prompt;
+      document.querySelectorAll("[data-input-language]").forEach(button => {
+        const active = button.dataset.inputLanguage === nextLanguage;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      if (!state.analyzing) {
+        elements.analyze.querySelector(".button-text").textContent = copy.analyze;
+      }
+      if (announce) {
+        showToast(nextLanguage === "en" ? "Switched to English input" : "已切换为中文输入");
+        elements.input.focus();
+      }
+    }
+
     function updateEditorState() {
       const length = elements.input.value.length;
       elements.count.textContent = `${length} / 2000`;
@@ -1226,59 +1323,68 @@
       state.analyzing = isAnalyzing;
       elements.analyze.disabled = isAnalyzing || elements.input.value.length < 10;
       elements.analyze.classList.toggle("loading", isAnalyzing);
-      elements.analyze.querySelector(".button-text").textContent = isAnalyzing ? "正在感受…" : "分析情绪";
+      const copy = INPUT_LANGUAGES[state.inputLanguage];
+      elements.analyze.querySelector(".button-text").textContent = isAnalyzing ? copy.analyzing : copy.analyze;
     }
 
-    function normalizeAnalysis(raw) {
+    function normalizeAnalysis(raw, language = state.inputLanguage) {
       if (!raw || !EMOTIONS[raw.label]) throw new Error("AI 返回了未知的情绪类型");
       const intensity = Math.max(1, Math.min(5, Math.round(Number(raw.intensity))));
       if (!Number.isFinite(intensity)) throw new Error("AI 返回的情绪强度无效");
-      const insight = String(raw.insight || "这一刻值得被认真看见").slice(0, 20);
+      const copy = INPUT_LANGUAGES[language] || INPUT_LANGUAGES.zh;
+      const insight = String(raw.insight || copy.defaultInsight).slice(0, language === "en" ? 80 : 20);
       const keywords = Array.isArray(raw.keywords)
         ? raw.keywords.map(item => String(item).trim()).filter(Boolean).slice(0, 3)
         : [];
-      while (keywords.length < 3) keywords.push(["此刻", "觉察", "心情"][keywords.length]);
+      while (keywords.length < 3) keywords.push(copy.defaultKeywords[keywords.length]);
       return { label: raw.label, intensity, insight, keywords };
     }
 
-    function analyzeLocally(content) {
-      const scores = {};
-      const matches = {};
-      const emphasis = (content.match(/[！!？?]{2,}/g) || []).length;
-      const intensifiers = (content.match(/非常|特别|真的|太|很|极其|超级|一直|总是/g) || []).length;
-
-      Object.entries(EMOTION_RULES).forEach(([label, words]) => {
-        matches[label] = words.filter(word => content.includes(word));
-        scores[label] = matches[label].reduce((total, word) => {
-          const occurrences = content.split(word).length - 1;
-          return total + occurrences * (word.length >= 3 ? 2 : 1);
-        }, 0);
-      });
-
-      const ranked = Object.keys(scores).sort((a, b) => scores[b] - scores[a]);
-      const label = scores[ranked[0]] > 0 ? ranked[0] : "平静";
-      const leadingScore = scores[label];
-      const intensity = Math.max(1, Math.min(5, 1 + Math.ceil(leadingScore / 2) + Math.min(1, emphasis + intensifiers)));
-      const matchedKeywords = matches[label];
-      const textCandidates = content
-        .replace(/[，。！？、；：,.!?;:\n\r]/g, " ")
-        .split(/\s+/)
-        .map(item => item.trim())
-        .filter(item => item.length >= 2 && item.length <= 6)
-        .sort((a, b) => b.length - a.length);
-      const keywords = [...new Set([...matchedKeywords, ...textCandidates, label, "此刻"])]
-        .filter(item => !["今天", "然后", "但是", "因为", "所以", "觉得", "感觉", "一个", "自己"].includes(item))
-        .slice(0, 3);
-
-      return normalizeAnalysis({
-        label,
-        intensity,
-        insight: EMOTION_INSIGHTS[label],
-        keywords
-      });
+    function parseDeepSeekJson(rawText, language) {
+      console.log("[MoodInk] DeepSeek 原始返回：", rawText);
+      const cleaned = rawText.trim().replace(/```json|```/gi, "").trim();
+      return normalizeAnalysis(JSON.parse(cleaned), language);
     }
 
-    function createEntry(content, emotion) {
+    async function analyzeWithDeepSeek(content, language) {
+      const apiKey = localStorage.getItem(API_KEY_STORAGE);
+      if (!apiKey) throw new Error("请先在右上角设置中填写 DeepSeek API Key");
+      const copy = INPUT_LANGUAGES[language] || INPUT_LANGUAGES.zh;
+
+      const response = await fetch(`${API_BASE_URL}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: MODEL,
+          messages: [
+            { role: "system", content: copy.systemPrompt },
+            { role: "user", content }
+          ],
+          response_format: { type: "json_object" },
+          temperature: 0.2,
+          max_tokens: 300
+        })
+      });
+
+      if (!response.ok) {
+        let message = `DeepSeek API 请求失败（${response.status}）`;
+        try {
+          const error = await response.json();
+          message = error.error?.message || message;
+        } catch (_) {}
+        throw new Error(message);
+      }
+
+      const data = await response.json();
+      const rawText = data.choices?.[0]?.message?.content;
+      if (!rawText) throw new Error("DeepSeek 没有返回可解析的分析结果");
+      return parseDeepSeekJson(rawText, language);
+    }
+
+    function createEntry(content, emotion, language) {
       const now = new Date();
       return {
         id: String(Date.now()),
@@ -1286,20 +1392,21 @@
         date: now.toLocaleDateString("sv-SE"),
         time: now.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false }),
         content,
+        language,
         word_count: content.length,
         emotion
       };
     }
 
-    async function saveAnalyzedEntry(content, emotion) {
-      const entry = createEntry(content, emotion);
+    async function saveAnalyzedEntry(content, emotion, language = state.inputLanguage) {
+      const entry = createEntry(content, emotion, language);
       await putEntry(entry);
       state.entries.unshift(entry);
       state.visibleCount = Math.max(PAGE_SIZE, Math.min(state.visibleCount + 1, state.entries.length));
       elements.input.value = "";
       localStorage.removeItem(DRAFT_STORAGE);
       updateEditorState();
-      renderResult(emotion);
+      renderResult(emotion, language);
       renderAll();
       showToast("日记已安静地收好");
     }
@@ -1307,13 +1414,14 @@
     async function handleAnalyze() {
       const content = elements.input.value.trim();
       if (content.length < 10 || state.analyzing) return;
+      const language = state.inputLanguage;
       state.pendingContent = content;
+      state.pendingLanguage = language;
       hideError();
       setAnalyzing(true);
       try {
-        await new Promise(resolve => setTimeout(resolve, 520));
-        const analysis = analyzeLocally(content);
-        await saveAnalyzedEntry(content, analysis);
+        const analysis = await analyzeWithDeepSeek(content, language);
+        await saveAnalyzedEntry(content, analysis, language);
       } catch (error) {
         showError(error.message || "分析失败，请稍后重试");
       } finally {
@@ -1339,10 +1447,10 @@
       }
     }
 
-    function renderResult(emotion) {
+    function renderResult(emotion, language = state.inputLanguage) {
       elements.result.style = emotionStyle(emotion.label);
       $("#resultEmoji").textContent = EMOTIONS[emotion.label].emoji;
-      $("#resultLabel").textContent = emotion.label;
+      $("#resultLabel").textContent = emotionDisplayLabel(emotion.label, language);
       $("#resultInsight").textContent = emotion.insight;
       $("#resultKeywords").innerHTML = emotion.keywords
         .map(keyword => `<span class="keyword"># ${escapeHtml(keyword)}</span>`)
@@ -1359,7 +1467,7 @@
         elements.history.innerHTML = visible.map((entry, index) => `
           <button class="history-item" data-entry-id="${entry.id}" style="${emotionStyle(entry.emotion.label)}; animation-delay:${Math.min(index * 35, 300)}ms">
             <div class="history-item-top">
-              <span class="history-emotion"><span class="history-dot"></span>${escapeHtml(entry.emotion.label)}</span>
+              <span class="history-emotion"><span class="history-dot"></span>${escapeHtml(emotionDisplayLabel(entry.emotion.label, entry.language))}</span>
               <span class="history-time">${escapeHtml(entry.time)}</span>
             </div>
             <p class="history-preview">${escapeHtml(entry.content.slice(0, 60))}</p>
@@ -1402,11 +1510,12 @@
       const entry = state.entries.find(item => item.id === entryId);
       if (!entry) return;
       const emotion = entry.emotion;
-      $("#detailTitle").textContent = `${EMOTIONS[emotion.label].emoji} ${emotion.label}`;
+      const displayLabel = emotionDisplayLabel(emotion.label, entry.language);
+      $("#detailTitle").textContent = `${EMOTIONS[emotion.label].emoji} ${displayLabel}`;
       $("#detailDate").textContent = `${entry.date.replaceAll("-", "年").replace(/年(\d{2})$/, "月$1日")} · ${entry.time}`;
       $("#detailContent").textContent = entry.content;
       $("#detailAnalysis").style = emotionStyle(emotion.label);
-      $("#detailLabel").textContent = emotion.label;
+      $("#detailLabel").textContent = displayLabel;
       $("#detailInsight").textContent = emotion.insight;
       $("#detailKeywords").innerHTML = emotion.keywords.map(item => `<span class="keyword"># ${escapeHtml(item)}</span>`).join("");
       $("#detailIntensity").textContent = `情绪强度 ${emotion.intensity} / 5`;
@@ -1415,15 +1524,17 @@
     }
 
     function setupManualGrid() {
+      const language = state.pendingLanguage || state.inputLanguage;
       $("#manualEmotionGrid").innerHTML = Object.entries(EMOTIONS).map(([label, info]) => `
         <button class="manual-emotion${label === state.selectedManualEmotion ? " selected" : ""}" data-emotion="${label}" style="${emotionStyle(label)}">
-          ${info.emoji}<br>${label}
+          ${info.emoji}<br>${emotionDisplayLabel(label, language)}
         </button>
       `).join("");
     }
 
     function openManualModal() {
       state.pendingContent = elements.input.value.trim();
+      state.pendingLanguage = state.inputLanguage;
       state.selectedManualEmotion = "平静";
       $("#manualInsight").value = "";
       $("#manualIntensity").value = "3";
@@ -1435,16 +1546,20 @@
     async function saveManualEntry() {
       if (state.pendingContent.length < 1) return;
       const label = state.selectedManualEmotion;
-      const insight = $("#manualInsight").value.trim() || "你正在认真看见此刻的自己";
-      const keywords = [label, "此刻", "自我觉察"];
+      const language = state.pendingLanguage;
+      const insight = $("#manualInsight").value.trim()
+        || (language === "en" ? "You are noticing this moment with care." : "你正在认真看见此刻的自己");
+      const keywords = language === "en"
+        ? [emotionDisplayLabel(label, "en"), "present", "awareness"]
+        : [label, "此刻", "自我觉察"];
       const emotion = normalizeAnalysis({
         label,
         intensity: Number($("#manualIntensity").value),
         insight,
         keywords
-      });
+      }, language);
       try {
-        await saveAnalyzedEntry(state.pendingContent, emotion);
+        await saveAnalyzedEntry(state.pendingContent, emotion, language);
         closeModal("manualModal");
         hideError();
       } catch (error) {
@@ -1464,8 +1579,13 @@
     async function initialize() {
       setupDate();
       localStorage.removeItem("moodink-claude-api-key");
+      localStorage.removeItem("moodink-openai-api-key");
+      state.inputLanguage = localStorage.getItem(INPUT_LANGUAGE_STORAGE) || "zh";
+      state.pendingLanguage = state.inputLanguage;
+      applyInputLanguage(state.inputLanguage);
       elements.input.value = localStorage.getItem(DRAFT_STORAGE) || "";
       updateEditorState();
+      $("#apiKeyInput").value = localStorage.getItem(API_KEY_STORAGE) || "";
       setupManualGrid();
       try {
         state.entries = await getAllEntries();
@@ -1477,10 +1597,31 @@
     }
 
     elements.input.addEventListener("input", updateEditorState);
+    document.querySelectorAll("[data-input-language]").forEach(button => {
+      button.addEventListener("click", () => applyInputLanguage(button.dataset.inputLanguage, true));
+    });
     elements.analyze.addEventListener("click", handleAnalyze);
     $("#retryButton").addEventListener("click", handleAnalyze);
     $("#manualButton").addEventListener("click", openManualModal);
-    $("#settingsButton").addEventListener("click", () => openModal("settingsModal"));
+    $("#settingsButton").addEventListener("click", () => {
+      $("#apiKeyInput").value = localStorage.getItem(API_KEY_STORAGE) || "";
+      openModal("settingsModal");
+    });
+
+    $("#saveSettingsButton").addEventListener("click", () => {
+      const value = $("#apiKeyInput").value.trim();
+      if (value) localStorage.setItem(API_KEY_STORAGE, value);
+      else localStorage.removeItem(API_KEY_STORAGE);
+      closeModal("settingsModal");
+      showToast(value ? "DeepSeek API Key 已保存在本机" : "DeepSeek API Key 已移除");
+    });
+
+    $("#toggleKeyButton").addEventListener("click", (event) => {
+      const input = $("#apiKeyInput");
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      event.currentTarget.textContent = showing ? "显示 Key" : "隐藏 Key";
+    });
 
     $("#clearDataButton").addEventListener("click", async () => {
       const confirmed = window.confirm("确定清空全部日记吗？此操作无法撤销。");
