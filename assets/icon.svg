@@ -1,0 +1,20 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="paper" x1="138" y1="96" x2="879" y2="944" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFDF8"/>
+      <stop offset="1" stop-color="#E9E1D3"/>
+    </linearGradient>
+    <filter id="shadow" x="52" y="61" width="920" height="930" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="32" stdDeviation="36" flood-color="#1D2A25" flood-opacity=".18"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="#29483D"/>
+  <g filter="url(#shadow)">
+    <path d="M192 202C192 164 223 133 261 133H764C802 133 833 164 833 202V770C833 810 801 842 761 842H305L192 742V202Z" fill="url(#paper)"/>
+    <path d="M305 842V756C305 748 299 742 291 742H192L305 842Z" fill="#D8CDBD"/>
+  </g>
+  <path d="M362 347C421 252 543 223 638 281C718 331 751 428 720 514C691 596 605 650 515 632C426 614 363 538 365 447" stroke="#29483D" stroke-width="34" stroke-linecap="round"/>
+  <path d="M520 580C514 467 568 371 683 324C682 438 633 535 520 580Z" fill="#65A97A"/>
+  <path d="M522 578C557 494 608 424 678 337" stroke="#29483D" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="365" cy="447" r="27" fill="#E9AE3A"/>
+</svg>

@@ -1,0 +1,10 @@
+node_modules/
+.vite/
+out/
+coverage/
+playwright-report/
+test-results/
+.electron-cache/
+assets/icon.icns
+*.log
+.DS_Store
