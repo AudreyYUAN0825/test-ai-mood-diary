@@ -1,0 +1,1547 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>MoodInk · 智能情绪日记本</title>
+  <style>
+    :root {
+      --paper: #f5f0e7;
+      --paper-deep: #ebe3d6;
+      --ink: #1d2a25;
+      --muted: #7b817b;
+      --line: rgba(46, 64, 56, .13);
+      --moss: #416759;
+      --moss-dark: #29483d;
+      --white: #fffdf8;
+      --happy: #e9ae3a;
+      --calm: #65a97a;
+      --sad: #5e87b8;
+      --anxious: #dd754d;
+      --angry: #ce4e45;
+      --grateful: #d77b8f;
+      --lost: #89908e;
+      --excited: #8c70bd;
+      --shadow: 0 22px 60px rgba(43, 54, 48, .09);
+      --serif: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif;
+      --sans: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(255,255,255,.88), transparent 27rem),
+        linear-gradient(135deg, var(--paper), #f2ecdf 48%, #e9e3d8);
+      font-family: var(--sans);
+      overflow: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .26;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E");
+      mix-blend-mode: multiply;
+      z-index: 20;
+    }
+
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+
+    .app-shell {
+      height: 100vh;
+      min-height: 650px;
+      display: grid;
+      grid-template-rows: 88px minmax(0, 1fr) 74px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 3.2vw;
+      border-bottom: 1px solid var(--line);
+      background: rgba(248, 244, 236, .58);
+      backdrop-filter: blur(16px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      width: 42px;
+      height: 42px;
+      border: 1px solid rgba(45, 73, 61, .28);
+      border-radius: 50% 50% 47% 53%;
+      display: grid;
+      place-items: center;
+      position: relative;
+      transform: rotate(-5deg);
+    }
+
+    .brand-mark::before {
+      content: "";
+      width: 11px;
+      height: 24px;
+      border-radius: 100% 0 100% 0;
+      background: var(--moss);
+      transform: rotate(35deg);
+    }
+
+    .brand-name {
+      font-family: var(--serif);
+      font-size: 24px;
+      letter-spacing: -.02em;
+    }
+
+    .brand-name span {
+      margin-left: 9px;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: .18em;
+      vertical-align: 3px;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .entry-total strong {
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: 21px;
+      font-weight: 500;
+      margin-right: 5px;
+    }
+
+    .icon-button {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: rgba(255, 253, 248, .6);
+      cursor: pointer;
+      transition: .25s ease;
+    }
+
+    .icon-button:hover {
+      transform: rotate(18deg);
+      border-color: rgba(45, 73, 61, .35);
+      background: var(--white);
+    }
+
+    .workspace {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(480px, 1fr) 370px;
+    }
+
+    .writing-room {
+      min-height: 0;
+      padding: clamp(28px, 4.5vh, 54px) clamp(36px, 7vw, 110px) 32px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(65, 103, 89, .25) transparent;
+    }
+
+    .writing-wrap {
+      width: min(760px, 100%);
+      margin: 0 auto;
+      animation: rise .65s cubic-bezier(.2,.8,.2,1) both;
+    }
+
+    .day-kicker {
+      color: var(--moss);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    .day-title {
+      margin: 10px 0 10px;
+      font-family: var(--serif);
+      font-size: clamp(34px, 4.5vw, 58px);
+      font-weight: 400;
+      line-height: 1.1;
+      letter-spacing: -.045em;
+    }
+
+    .day-prompt {
+      margin: 0 0 28px;
+      color: var(--muted);
+      font-family: var(--serif);
+      font-size: 15px;
+    }
+
+    .editor-card {
+      position: relative;
+      background: rgba(255, 253, 248, .83);
+      border: 1px solid rgba(72, 83, 76, .12);
+      border-radius: 3px 20px 20px 20px;
+      box-shadow: var(--shadow);
+      transition: box-shadow .3s ease, transform .3s ease;
+    }
+
+    .editor-card:focus-within {
+      box-shadow: 0 28px 76px rgba(43, 54, 48, .13);
+      transform: translateY(-2px);
+    }
+
+    .editor-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 4px;
+      height: 64px;
+      background: var(--moss);
+      border-radius: 3px 0 6px 0;
+    }
+
+    #journalInput {
+      width: 100%;
+      height: clamp(190px, 29vh, 320px);
+      padding: 30px 34px 18px;
+      resize: none;
+      border: 0;
+      outline: 0;
+      color: var(--ink);
+      background: transparent;
+      font-family: var(--serif);
+      font-size: 18px;
+      line-height: 1.95;
+    }
+
+    #journalInput::placeholder { color: #b6b2a8; }
+
+    .editor-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px 18px 32px;
+      border-top: 1px solid var(--line);
+    }
+
+    .count {
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: .04em;
+    }
+
+    .count.near-limit { color: var(--anxious); }
+
+    .analyze-button {
+      min-width: 148px;
+      height: 46px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 0;
+      border-radius: 99px;
+      color: #f9f7f0;
+      background: var(--moss-dark);
+      font-size: 13px;
+      letter-spacing: .08em;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(41, 72, 61, .2);
+      transition: .25s ease;
+    }
+
+    .analyze-button:not(:disabled):hover {
+      transform: translateY(-2px);
+      background: #1f3c32;
+      box-shadow: 0 14px 30px rgba(41, 72, 61, .27);
+    }
+
+    .analyze-button:disabled {
+      cursor: not-allowed;
+      color: #aaa99f;
+      background: #e4e0d7;
+      box-shadow: none;
+    }
+
+    .spark {
+      width: 15px;
+      height: 15px;
+      position: relative;
+    }
+
+    .spark::before, .spark::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 2px;
+      height: 15px;
+      border-radius: 9px;
+      background: currentColor;
+    }
+
+    .spark::after { transform: rotate(90deg); }
+
+    .analyze-button.loading .spark {
+      border: 2px solid rgba(255,255,255,.35);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    .analyze-button.loading .spark::before,
+    .analyze-button.loading .spark::after { display: none; }
+
+    .result-card {
+      --emotion-color: var(--calm);
+      display: none;
+      grid-template-columns: auto 1fr auto;
+      gap: 18px;
+      align-items: center;
+      margin-top: 18px;
+      padding: 20px 22px;
+      border: 1px solid color-mix(in srgb, var(--emotion-color) 24%, transparent);
+      border-radius: 16px;
+      background: color-mix(in srgb, var(--emotion-color) 8%, var(--white));
+      animation: reveal .45s cubic-bezier(.2,.8,.2,1) both;
+    }
+
+    .result-card.show { display: grid; }
+
+    .emotion-orb {
+      width: 53px;
+      height: 53px;
+      display: grid;
+      place-items: center;
+      border-radius: 50% 47% 53% 48%;
+      background: color-mix(in srgb, var(--emotion-color) 19%, white);
+      font-size: 25px;
+    }
+
+    .result-main { min-width: 0; }
+
+    .result-heading {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .emotion-label {
+      color: var(--emotion-color);
+      font-family: var(--serif);
+      font-size: 21px;
+      font-weight: 600;
+    }
+
+    .insight {
+      color: #4f5b55;
+      font-family: var(--serif);
+      font-size: 15px;
+    }
+
+    .keywords {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 9px;
+    }
+
+    .keyword {
+      padding: 4px 9px;
+      border-radius: 99px;
+      color: color-mix(in srgb, var(--emotion-color) 75%, #28342f);
+      background: color-mix(in srgb, var(--emotion-color) 12%, transparent);
+      font-size: 11px;
+    }
+
+    .intensity { text-align: right; }
+    .intensity-label { color: var(--muted); font-size: 10px; margin-bottom: 8px; }
+
+    .intensity-dots {
+      display: flex;
+      gap: 5px;
+    }
+
+    .intensity-dot {
+      width: 8px;
+      height: 8px;
+      border: 1px solid color-mix(in srgb, var(--emotion-color) 48%, white);
+      border-radius: 50%;
+    }
+
+    .intensity-dot.active {
+      border-color: var(--emotion-color);
+      background: var(--emotion-color);
+    }
+
+    .history-panel {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--line);
+      background: rgba(239, 233, 222, .52);
+      backdrop-filter: blur(10px);
+    }
+
+    .history-head {
+      padding: 30px 28px 19px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+
+    .history-head h2 {
+      margin: 0;
+      font-family: var(--serif);
+      font-size: 22px;
+      font-weight: 500;
+    }
+
+    .history-head span {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .13em;
+    }
+
+    .history-list {
+      min-height: 0;
+      flex: 1;
+      padding: 0 16px 24px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(65, 103, 89, .2) transparent;
+    }
+
+    .history-item {
+      width: 100%;
+      display: block;
+      position: relative;
+      padding: 18px 16px 17px;
+      text-align: left;
+      border: 0;
+      border-top: 1px solid var(--line);
+      background: transparent;
+      cursor: pointer;
+      transition: .22s ease;
+      animation: fade-in .4s both;
+    }
+
+    .history-item:hover {
+      background: rgba(255, 253, 248, .55);
+      border-radius: 12px;
+      transform: translateX(-3px);
+    }
+
+    .history-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 9px;
+    }
+
+    .history-emotion {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--emotion-color);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .history-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emotion-color);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--emotion-color) 12%, transparent);
+    }
+
+    .history-time {
+      color: var(--muted);
+      font-family: var(--serif);
+      font-size: 11px;
+    }
+
+    .history-preview {
+      margin: 0;
+      display: -webkit-box;
+      overflow: hidden;
+      color: #5c625e;
+      font-family: var(--serif);
+      font-size: 13px;
+      line-height: 1.65;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    .history-date {
+      margin-top: 11px;
+      color: #9b9c95;
+      font-size: 9px;
+      letter-spacing: .08em;
+    }
+
+    .empty-state {
+      height: 100%;
+      min-height: 240px;
+      display: grid;
+      place-items: center;
+      padding: 30px;
+      color: var(--muted);
+      text-align: center;
+      font-family: var(--serif);
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    .empty-state::before {
+      content: "○";
+      display: block;
+      margin-bottom: 11px;
+      color: #b4b3aa;
+      font-size: 34px;
+    }
+
+    .load-more {
+      width: calc(100% - 32px);
+      margin: 4px 16px 22px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      color: var(--muted);
+      background: rgba(255, 253, 248, .35);
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .trajectory {
+      display: grid;
+      grid-template-columns: 200px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 24px;
+      padding: 0 3.2vw;
+      border-top: 1px solid var(--line);
+      background: rgba(247, 242, 233, .72);
+      backdrop-filter: blur(16px);
+    }
+
+    .trajectory-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--serif);
+      font-size: 13px;
+    }
+
+    .trajectory-title::before {
+      content: "";
+      width: 24px;
+      height: 1px;
+      background: var(--moss);
+    }
+
+    .trajectory-dots {
+      height: 34px;
+      display: flex;
+      align-items: center;
+      gap: clamp(5px, .8vw, 11px);
+      overflow: hidden;
+    }
+
+    .track-dot {
+      flex: 0 0 auto;
+      width: 12px;
+      height: 12px;
+      border: 2px solid rgba(255,255,255,.7);
+      border-radius: 50%;
+      background: var(--emotion-color);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--emotion-color) 30%, transparent);
+      cursor: help;
+      transition: transform .2s ease;
+    }
+
+    .track-dot:hover { transform: scale(1.55); }
+
+    .track-empty {
+      color: #aaa9a0;
+      font-family: var(--serif);
+      font-size: 12px;
+    }
+
+    .privacy-note {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .05em;
+    }
+
+    .privacy-note::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--calm);
+      box-shadow: 0 0 0 3px rgba(101, 169, 122, .12);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      background: rgba(29, 42, 37, .36);
+      backdrop-filter: blur(8px);
+      z-index: 30;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: min(520px, 100%);
+      max-height: min(760px, calc(100vh - 44px));
+      overflow-y: auto;
+      padding: 30px;
+      border: 1px solid rgba(255,255,255,.55);
+      border-radius: 24px;
+      background: #faf7f0;
+      box-shadow: 0 30px 100px rgba(22, 33, 28, .25);
+      animation: modal-in .32s cubic-bezier(.2,.8,.2,1) both;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 25px;
+    }
+
+    .modal-head h2 {
+      margin: 0 0 5px;
+      font-family: var(--serif);
+      font-size: 27px;
+      font-weight: 500;
+    }
+
+    .modal-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .close-button {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .field-label {
+      display: block;
+      margin: 0 0 8px;
+      color: #526059;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .field-input, .field-select {
+      width: 100%;
+      height: 48px;
+      padding: 0 14px;
+      border: 1px solid rgba(48, 65, 57, .17);
+      border-radius: 10px;
+      outline: none;
+      color: var(--ink);
+      background: rgba(255,255,255,.7);
+    }
+
+    .field-input:focus, .field-select:focus { border-color: var(--moss); }
+
+    .field-help {
+      margin: 9px 0 0;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.55;
+    }
+
+    .settings-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .primary-action, .secondary-action, .danger-action {
+      min-height: 43px;
+      padding: 0 18px;
+      border-radius: 99px;
+      cursor: pointer;
+    }
+
+    .primary-action {
+      border: 0;
+      color: white;
+      background: var(--moss-dark);
+    }
+
+    .secondary-action {
+      border: 1px solid var(--line);
+      color: var(--ink);
+      background: transparent;
+    }
+
+    .danger-zone {
+      margin-top: 28px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+
+    .danger-zone h3 {
+      margin: 0 0 6px;
+      color: var(--angry);
+      font-size: 12px;
+    }
+
+    .danger-zone p {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .danger-action {
+      border: 1px solid rgba(206, 78, 69, .25);
+      color: var(--angry);
+      background: rgba(206, 78, 69, .04);
+    }
+
+    .detail-content {
+      margin: 0 0 24px;
+      white-space: pre-wrap;
+      color: #39443f;
+      font-family: var(--serif);
+      font-size: 16px;
+      line-height: 1.9;
+    }
+
+    .detail-analysis {
+      padding: 18px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--emotion-color) 8%, white);
+    }
+
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 15px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .manual-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 12px 0 22px;
+    }
+
+    .manual-emotion {
+      padding: 12px 4px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: rgba(255,255,255,.5);
+      cursor: pointer;
+    }
+
+    .manual-emotion.selected {
+      border-color: var(--emotion-color);
+      color: var(--emotion-color);
+      background: color-mix(in srgb, var(--emotion-color) 9%, white);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--emotion-color) 12%, transparent);
+    }
+
+    .range-wrap {
+      display: grid;
+      grid-template-columns: 1fr 30px;
+      gap: 12px;
+      align-items: center;
+      margin: 9px 0 20px;
+    }
+
+    #manualIntensity { width: 100%; accent-color: var(--moss); }
+    #manualIntensityValue { font-family: var(--serif); font-size: 18px; }
+
+    .error-box {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 15px;
+      border-left: 3px solid var(--anxious);
+      color: #82513f;
+      background: rgba(221, 117, 77, .08);
+      font-size: 11px;
+      line-height: 1.55;
+    }
+
+    .error-box.show { display: block; }
+
+    .error-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .text-button {
+      padding: 0;
+      border: 0;
+      color: var(--moss-dark);
+      background: transparent;
+      font-size: 11px;
+      font-weight: 600;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 92px;
+      padding: 11px 18px;
+      border-radius: 99px;
+      color: white;
+      background: rgba(29, 42, 37, .92);
+      font-size: 12px;
+      box-shadow: 0 12px 40px rgba(29, 42, 37, .2);
+      opacity: 0;
+      transform: translate(-50%, 15px);
+      pointer-events: none;
+      transition: .28s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes reveal {
+      from { opacity: 0; transform: translateY(-8px) scale(.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateX(7px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes modal-in {
+      from { opacity: 0; transform: translateY(12px) scale(.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 900px) {
+      body { overflow: auto; }
+      .app-shell { height: auto; min-height: 100vh; grid-template-rows: 74px auto auto; }
+      .header { padding: 0 20px; }
+      .brand-name span, .current-date, .privacy-note { display: none; }
+      .header-meta { gap: 14px; }
+      .workspace { display: block; }
+      .writing-room { padding: 34px 20px 42px; overflow: visible; }
+      .day-title { font-size: 38px; }
+      #journalInput { height: 260px; padding: 25px 22px 16px; }
+      .editor-actions { padding-left: 22px; }
+      .history-panel { border-top: 1px solid var(--line); border-left: 0; }
+      .history-list { max-height: none; }
+      .history-head { padding: 28px 22px 18px; }
+      .trajectory { grid-template-columns: 130px 1fr; padding: 0 20px; position: sticky; bottom: 0; z-index: 10; }
+    }
+
+    @media (max-width: 540px) {
+      .app-shell { grid-template-rows: 68px auto auto; }
+      .brand-mark { width: 36px; height: 36px; }
+      .brand-name { font-size: 20px; }
+      .entry-total { display: none; }
+      .writing-room { padding-top: 27px; }
+      .day-title { font-size: 34px; }
+      .day-prompt { margin-bottom: 20px; }
+      .editor-actions { align-items: flex-end; gap: 12px; }
+      .analyze-button { min-width: 132px; }
+      .result-card { grid-template-columns: auto 1fr; }
+      .intensity { grid-column: 2; text-align: left; }
+      .manual-grid { grid-template-columns: repeat(2, 1fr); }
+      .trajectory { height: 65px; grid-template-columns: 95px 1fr; gap: 10px; }
+      .trajectory-title { font-size: 11px; }
+      .trajectory-title::before { display: none; }
+      .modal { padding: 24px 20px; border-radius: 18px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"></div>
+        <div class="brand-name">MoodInk <span>情绪日记</span></div>
+      </div>
+      <div class="header-meta">
+        <span class="current-date" id="headerDate"></span>
+        <span class="entry-total"><strong id="entryCount">0</strong>篇记录</span>
+        <button class="icon-button" id="settingsButton" aria-label="打开设置" title="设置">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.09A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.09A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.09A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.13.37.35.7.65.96.3.26.68.4 1.07.4H21v4h-.09A1.7 1.7 0 0 0 19.4 15Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <main class="writing-room">
+        <div class="writing-wrap">
+          <div class="day-kicker" id="dayKicker">TODAY · MONDAY</div>
+          <h1 class="day-title" id="dayTitle">六月十五日</h1>
+          <p class="day-prompt">此刻，心里是什么天气？</p>
+
+          <section class="editor-card" aria-label="写日记">
+            <textarea id="journalInput" maxlength="2000" placeholder="慢慢写下来。不必完整，也不必正确……" aria-label="日记正文"></textarea>
+            <div class="editor-actions">
+              <span class="count" id="wordCount">0 / 2000</span>
+              <button class="analyze-button" id="analyzeButton" disabled>
+                <span class="spark" aria-hidden="true"></span>
+                <span class="button-text">分析情绪</span>
+              </button>
+            </div>
+          </section>
+
+          <div class="error-box" id="errorBox" role="alert">
+            <span id="errorMessage"></span>
+            <div class="error-actions">
+              <button class="text-button" id="retryButton">重试分析</button>
+              <button class="text-button" id="manualButton">改为手动记录</button>
+            </div>
+          </div>
+
+          <section class="result-card" id="resultCard" aria-live="polite">
+            <div class="emotion-orb" id="resultEmoji">🌿</div>
+            <div class="result-main">
+              <div class="result-heading">
+                <span class="emotion-label" id="resultLabel">平静</span>
+                <span class="insight" id="resultInsight">你正在与当下安静相处</span>
+              </div>
+              <div class="keywords" id="resultKeywords"></div>
+            </div>
+            <div class="intensity">
+              <div class="intensity-label">情绪强度</div>
+              <div class="intensity-dots" id="resultIntensity"></div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <aside class="history-panel">
+        <div class="history-head">
+          <h2>最近的心情</h2>
+          <span>RECENT NOTES</span>
+        </div>
+        <div class="history-list" id="historyList"></div>
+        <button class="load-more" id="loadMoreButton" hidden>加载更多记录</button>
+      </aside>
+    </div>
+
+    <footer class="trajectory">
+      <div class="trajectory-title">情绪轨迹</div>
+      <div class="trajectory-dots" id="trajectoryDots">
+        <span class="track-empty">从第一篇日记开始，看见自己的情绪流动</span>
+      </div>
+      <div class="privacy-note">数据仅存于本机</div>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="settingsTitle">设置</h2>
+          <p>你的日记保存在当前浏览器中</p>
+        </div>
+        <button class="close-button" data-close="settingsModal" aria-label="关闭">×</button>
+      </div>
+      <span class="field-label">本地情绪分析</span>
+      <p class="field-help">
+        已启用，无需 API Key，也不会产生接口费用。所有分析均在当前浏览器内完成，
+        日记正文不会发送给 OpenAI、Anthropic 或其他外部服务。
+      </p>
+      <div class="settings-actions">
+        <button class="primary-action" data-close="settingsModal">知道了</button>
+      </div>
+      <div class="danger-zone">
+        <h3>清空本地日记</h3>
+        <p>此操作会永久删除当前浏览器中的全部 MoodInk 记录，无法撤销。</p>
+        <button class="danger-action" id="clearDataButton">清空所有数据</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="detailTitle">日记详情</h2>
+          <p id="detailDate"></p>
+        </div>
+        <button class="close-button" data-close="detailModal" aria-label="关闭">×</button>
+      </div>
+      <p class="detail-content" id="detailContent"></p>
+      <div class="detail-analysis" id="detailAnalysis">
+        <div class="result-heading">
+          <span class="emotion-label" id="detailLabel"></span>
+          <span class="insight" id="detailInsight"></span>
+        </div>
+        <div class="keywords" id="detailKeywords"></div>
+        <div class="detail-row">
+          <span id="detailIntensity"></span>
+          <span id="detailWordCount"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="manualModal" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="manualTitle">手动记录心情</h2>
+          <p>AI 偶尔缺席，但这一刻仍值得留下</p>
+        </div>
+        <button class="close-button" data-close="manualModal" aria-label="关闭">×</button>
+      </div>
+      <span class="field-label">选择最接近的情绪</span>
+      <div class="manual-grid" id="manualEmotionGrid"></div>
+      <label class="field-label" for="manualIntensity">情绪强度</label>
+      <div class="range-wrap">
+        <input id="manualIntensity" type="range" min="1" max="5" value="3">
+        <output id="manualIntensityValue">3</output>
+      </div>
+      <label class="field-label" for="manualInsight">给此刻的一句话（可选）</label>
+      <input class="field-input" id="manualInsight" maxlength="20" placeholder="例如：今天需要对自己温柔一点">
+      <div class="settings-actions">
+        <button class="primary-action" id="saveManualButton">保存这篇日记</button>
+        <button class="secondary-action" data-close="manualModal">暂不保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    const EMOTIONS = {
+      "开心": { color: "var(--happy)", emoji: "☀️" },
+      "平静": { color: "var(--calm)", emoji: "🌿" },
+      "悲伤": { color: "var(--sad)", emoji: "🌧️" },
+      "焦虑": { color: "var(--anxious)", emoji: "🌪️" },
+      "愤怒": { color: "var(--angry)", emoji: "🔥" },
+      "感恩": { color: "var(--grateful)", emoji: "🌸" },
+      "迷茫": { color: "var(--lost)", emoji: "🌫️" },
+      "兴奋": { color: "var(--excited)", emoji: "✨" }
+    };
+
+    const DB_NAME = "moodink-db";
+    const DB_VERSION = 1;
+    const STORE_NAME = "entries";
+    const PAGE_SIZE = 20;
+    const DRAFT_STORAGE = "moodink-draft";
+
+    const EMOTION_RULES = {
+      "开心": ["开心", "高兴", "快乐", "满足", "顺利", "成功", "喜欢", "幸福", "轻松", "好消息", "笑", "棒", "不错"],
+      "平静": ["平静", "安静", "踏实", "放松", "稳定", "日常", "普通", "散步", "休息", "慢慢", "自在", "安心"],
+      "悲伤": ["难过", "伤心", "失落", "遗憾", "想念", "孤独", "哭", "离开", "失去", "低落", "委屈", "心痛"],
+      "焦虑": ["焦虑", "担心", "紧张", "压力", "害怕", "不安", "失眠", "来不及", "怎么办", "万一", "烦躁", "恐惧"],
+      "愤怒": ["生气", "愤怒", "气死", "讨厌", "不公平", "过分", "冒犯", "争吵", "崩溃", "受够", "可恶", "火大"],
+      "感恩": ["感谢", "感恩", "谢谢", "温暖", "陪伴", "帮助", "幸运", "珍惜", "感动", "照顾", "支持", "善意"],
+      "迷茫": ["迷茫", "困惑", "不知道", "没方向", "怀疑", "纠结", "选择", "意义", "为什么", "未来", "怎么办才好"],
+      "兴奋": ["兴奋", "期待", "迫不及待", "新开始", "太棒了", "激动", "惊喜", "挑战", "出发", "终于", "明天", "计划"]
+    };
+
+    const EMOTION_INSIGHTS = {
+      "开心": "这份喜悦正让你重新充满能量",
+      "平静": "你正在与当下安静地相处",
+      "悲伤": "有些失落正在等待被温柔接住",
+      "焦虑": "不确定感正在占据你的注意力",
+      "愤怒": "你的边界或期待可能被触碰了",
+      "感恩": "你正敏锐地感受到生活的善意",
+      "迷茫": "你在寻找一个更清晰的方向",
+      "兴奋": "新的可能正在点亮你的期待"
+    };
+
+    const state = {
+      entries: [],
+      visibleCount: PAGE_SIZE,
+      analyzing: false,
+      pendingContent: "",
+      selectedManualEmotion: "平静"
+    };
+
+    const $ = (selector) => document.querySelector(selector);
+    const elements = {
+      input: $("#journalInput"),
+      count: $("#wordCount"),
+      analyze: $("#analyzeButton"),
+      result: $("#resultCard"),
+      error: $("#errorBox"),
+      history: $("#historyList"),
+      loadMore: $("#loadMoreButton"),
+      trajectory: $("#trajectoryDots"),
+      settingsModal: $("#settingsModal"),
+      detailModal: $("#detailModal"),
+      manualModal: $("#manualModal")
+    };
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => resolve(request.result);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            const store = db.createObjectStore(STORE_NAME, { keyPath: "id" });
+            store.createIndex("createdAt", "createdAt");
+          }
+        };
+      });
+    }
+
+    async function getAllEntries() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, "readonly");
+        const request = transaction.objectStore(STORE_NAME).getAll();
+        request.onsuccess = () => resolve(request.result.sort((a, b) => b.createdAt - a.createdAt));
+        request.onerror = () => reject(request.error);
+        transaction.oncomplete = () => db.close();
+      });
+    }
+
+    async function putEntry(entry) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, "readwrite");
+        transaction.objectStore(STORE_NAME).put(entry);
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onerror = () => reject(transaction.error);
+      });
+    }
+
+    async function clearEntries() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, "readwrite");
+        transaction.objectStore(STORE_NAME).clear();
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onerror = () => reject(transaction.error);
+      });
+    }
+
+    function formatChineseDate(date) {
+      const numerals = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+      const toChineseNumber = (number) => {
+        if (number <= 10) return numerals[number];
+        if (number < 20) return `十${numerals[number - 10]}`;
+        const ones = number % 10;
+        return `${numerals[Math.floor(number / 10)]}十${ones ? numerals[ones] : ""}`;
+      };
+      return `${toChineseNumber(date.getMonth() + 1)}月${toChineseNumber(date.getDate())}日`;
+    }
+
+    function setupDate() {
+      const now = new Date();
+      const weekday = now.toLocaleDateString("zh-CN", { weekday: "long" });
+      const englishWeekday = now.toLocaleDateString("en-US", { weekday: "long" }).toUpperCase();
+      $("#headerDate").textContent = `${now.getFullYear()}年${formatChineseDate(now)} · ${weekday}`;
+      $("#dayKicker").textContent = `TODAY · ${englishWeekday}`;
+      $("#dayTitle").textContent = formatChineseDate(now);
+    }
+
+    function escapeHtml(value) {
+      const div = document.createElement("div");
+      div.textContent = value ?? "";
+      return div.innerHTML;
+    }
+
+    function emotionStyle(label) {
+      return `--emotion-color: ${EMOTIONS[label]?.color || EMOTIONS["平静"].color}`;
+    }
+
+    function updateEditorState() {
+      const length = elements.input.value.length;
+      elements.count.textContent = `${length} / 2000`;
+      elements.count.classList.toggle("near-limit", length >= 1800);
+      elements.analyze.disabled = length < 10 || state.analyzing;
+      localStorage.setItem(DRAFT_STORAGE, elements.input.value);
+      if (elements.result.classList.contains("show")) elements.result.classList.remove("show");
+      hideError();
+    }
+
+    function setAnalyzing(isAnalyzing) {
+      state.analyzing = isAnalyzing;
+      elements.analyze.disabled = isAnalyzing || elements.input.value.length < 10;
+      elements.analyze.classList.toggle("loading", isAnalyzing);
+      elements.analyze.querySelector(".button-text").textContent = isAnalyzing ? "正在感受…" : "分析情绪";
+    }
+
+    function normalizeAnalysis(raw) {
+      if (!raw || !EMOTIONS[raw.label]) throw new Error("AI 返回了未知的情绪类型");
+      const intensity = Math.max(1, Math.min(5, Math.round(Number(raw.intensity))));
+      if (!Number.isFinite(intensity)) throw new Error("AI 返回的情绪强度无效");
+      const insight = String(raw.insight || "这一刻值得被认真看见").slice(0, 20);
+      const keywords = Array.isArray(raw.keywords)
+        ? raw.keywords.map(item => String(item).trim()).filter(Boolean).slice(0, 3)
+        : [];
+      while (keywords.length < 3) keywords.push(["此刻", "觉察", "心情"][keywords.length]);
+      return { label: raw.label, intensity, insight, keywords };
+    }
+
+    function analyzeLocally(content) {
+      const scores = {};
+      const matches = {};
+      const emphasis = (content.match(/[！!？?]{2,}/g) || []).length;
+      const intensifiers = (content.match(/非常|特别|真的|太|很|极其|超级|一直|总是/g) || []).length;
+
+      Object.entries(EMOTION_RULES).forEach(([label, words]) => {
+        matches[label] = words.filter(word => content.includes(word));
+        scores[label] = matches[label].reduce((total, word) => {
+          const occurrences = content.split(word).length - 1;
+          return total + occurrences * (word.length >= 3 ? 2 : 1);
+        }, 0);
+      });
+
+      const ranked = Object.keys(scores).sort((a, b) => scores[b] - scores[a]);
+      const label = scores[ranked[0]] > 0 ? ranked[0] : "平静";
+      const leadingScore = scores[label];
+      const intensity = Math.max(1, Math.min(5, 1 + Math.ceil(leadingScore / 2) + Math.min(1, emphasis + intensifiers)));
+      const matchedKeywords = matches[label];
+      const textCandidates = content
+        .replace(/[，。！？、；：,.!?;:\n\r]/g, " ")
+        .split(/\s+/)
+        .map(item => item.trim())
+        .filter(item => item.length >= 2 && item.length <= 6)
+        .sort((a, b) => b.length - a.length);
+      const keywords = [...new Set([...matchedKeywords, ...textCandidates, label, "此刻"])]
+        .filter(item => !["今天", "然后", "但是", "因为", "所以", "觉得", "感觉", "一个", "自己"].includes(item))
+        .slice(0, 3);
+
+      return normalizeAnalysis({
+        label,
+        intensity,
+        insight: EMOTION_INSIGHTS[label],
+        keywords
+      });
+    }
+
+    function createEntry(content, emotion) {
+      const now = new Date();
+      return {
+        id: String(Date.now()),
+        createdAt: now.getTime(),
+        date: now.toLocaleDateString("sv-SE"),
+        time: now.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false }),
+        content,
+        word_count: content.length,
+        emotion
+      };
+    }
+
+    async function saveAnalyzedEntry(content, emotion) {
+      const entry = createEntry(content, emotion);
+      await putEntry(entry);
+      state.entries.unshift(entry);
+      state.visibleCount = Math.max(PAGE_SIZE, Math.min(state.visibleCount + 1, state.entries.length));
+      elements.input.value = "";
+      localStorage.removeItem(DRAFT_STORAGE);
+      updateEditorState();
+      renderResult(emotion);
+      renderAll();
+      showToast("日记已安静地收好");
+    }
+
+    async function handleAnalyze() {
+      const content = elements.input.value.trim();
+      if (content.length < 10 || state.analyzing) return;
+      state.pendingContent = content;
+      hideError();
+      setAnalyzing(true);
+      try {
+        await new Promise(resolve => setTimeout(resolve, 520));
+        const analysis = analyzeLocally(content);
+        await saveAnalyzedEntry(content, analysis);
+      } catch (error) {
+        showError(error.message || "分析失败，请稍后重试");
+      } finally {
+        setAnalyzing(false);
+      }
+    }
+
+    function showError(message) {
+      $("#errorMessage").textContent = message;
+      elements.error.classList.add("show");
+    }
+
+    function hideError() {
+      elements.error.classList.remove("show");
+    }
+
+    function renderIntensity(container, intensity) {
+      container.innerHTML = "";
+      for (let index = 1; index <= 5; index++) {
+        const dot = document.createElement("span");
+        dot.className = `intensity-dot${index <= intensity ? " active" : ""}`;
+        container.appendChild(dot);
+      }
+    }
+
+    function renderResult(emotion) {
+      elements.result.style = emotionStyle(emotion.label);
+      $("#resultEmoji").textContent = EMOTIONS[emotion.label].emoji;
+      $("#resultLabel").textContent = emotion.label;
+      $("#resultInsight").textContent = emotion.insight;
+      $("#resultKeywords").innerHTML = emotion.keywords
+        .map(keyword => `<span class="keyword"># ${escapeHtml(keyword)}</span>`)
+        .join("");
+      renderIntensity($("#resultIntensity"), emotion.intensity);
+      elements.result.classList.add("show");
+    }
+
+    function renderHistory() {
+      const visible = state.entries.slice(0, state.visibleCount);
+      if (!visible.length) {
+        elements.history.innerHTML = '<div class="empty-state">第一篇还在等你。<br>写下十个字，就从这里开始。</div>';
+      } else {
+        elements.history.innerHTML = visible.map((entry, index) => `
+          <button class="history-item" data-entry-id="${entry.id}" style="${emotionStyle(entry.emotion.label)}; animation-delay:${Math.min(index * 35, 300)}ms">
+            <div class="history-item-top">
+              <span class="history-emotion"><span class="history-dot"></span>${escapeHtml(entry.emotion.label)}</span>
+              <span class="history-time">${escapeHtml(entry.time)}</span>
+            </div>
+            <p class="history-preview">${escapeHtml(entry.content.slice(0, 60))}</p>
+            <div class="history-date">${escapeHtml(entry.date.replaceAll("-", " / "))}</div>
+          </button>
+        `).join("");
+      }
+      elements.loadMore.hidden = state.visibleCount >= state.entries.length;
+    }
+
+    function renderTrajectory() {
+      const recent = state.entries.slice(0, 30).reverse();
+      if (!recent.length) {
+        elements.trajectory.innerHTML = '<span class="track-empty">从第一篇日记开始，看见自己的情绪流动</span>';
+        return;
+      }
+      elements.trajectory.innerHTML = recent.map(entry => `
+        <span class="track-dot" style="${emotionStyle(entry.emotion.label)}" title="${escapeHtml(entry.emotion.label)} · ${escapeHtml(entry.date)} ${escapeHtml(entry.time)}"></span>
+      `).join("");
+    }
+
+    function renderAll() {
+      $("#entryCount").textContent = state.entries.length;
+      renderHistory();
+      renderTrajectory();
+    }
+
+    function openModal(id) {
+      const modal = document.getElementById(id);
+      modal.classList.add("open");
+      const focusable = modal.querySelector("input, button, select");
+      requestAnimationFrame(() => focusable?.focus());
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function showDetail(entryId) {
+      const entry = state.entries.find(item => item.id === entryId);
+      if (!entry) return;
+      const emotion = entry.emotion;
+      $("#detailTitle").textContent = `${EMOTIONS[emotion.label].emoji} ${emotion.label}`;
+      $("#detailDate").textContent = `${entry.date.replaceAll("-", "年").replace(/年(\d{2})$/, "月$1日")} · ${entry.time}`;
+      $("#detailContent").textContent = entry.content;
+      $("#detailAnalysis").style = emotionStyle(emotion.label);
+      $("#detailLabel").textContent = emotion.label;
+      $("#detailInsight").textContent = emotion.insight;
+      $("#detailKeywords").innerHTML = emotion.keywords.map(item => `<span class="keyword"># ${escapeHtml(item)}</span>`).join("");
+      $("#detailIntensity").textContent = `情绪强度 ${emotion.intensity} / 5`;
+      $("#detailWordCount").textContent = `${entry.word_count} 字`;
+      openModal("detailModal");
+    }
+
+    function setupManualGrid() {
+      $("#manualEmotionGrid").innerHTML = Object.entries(EMOTIONS).map(([label, info]) => `
+        <button class="manual-emotion${label === state.selectedManualEmotion ? " selected" : ""}" data-emotion="${label}" style="${emotionStyle(label)}">
+          ${info.emoji}<br>${label}
+        </button>
+      `).join("");
+    }
+
+    function openManualModal() {
+      state.pendingContent = elements.input.value.trim();
+      state.selectedManualEmotion = "平静";
+      $("#manualInsight").value = "";
+      $("#manualIntensity").value = "3";
+      $("#manualIntensityValue").textContent = "3";
+      setupManualGrid();
+      openModal("manualModal");
+    }
+
+    async function saveManualEntry() {
+      if (state.pendingContent.length < 1) return;
+      const label = state.selectedManualEmotion;
+      const insight = $("#manualInsight").value.trim() || "你正在认真看见此刻的自己";
+      const keywords = [label, "此刻", "自我觉察"];
+      const emotion = normalizeAnalysis({
+        label,
+        intensity: Number($("#manualIntensity").value),
+        insight,
+        keywords
+      });
+      try {
+        await saveAnalyzedEntry(state.pendingContent, emotion);
+        closeModal("manualModal");
+        hideError();
+      } catch (error) {
+        showToast("保存失败，请稍后再试");
+      }
+    }
+
+    let toastTimer;
+    function showToast(message) {
+      const toast = $("#toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    async function initialize() {
+      setupDate();
+      localStorage.removeItem("moodink-claude-api-key");
+      elements.input.value = localStorage.getItem(DRAFT_STORAGE) || "";
+      updateEditorState();
+      setupManualGrid();
+      try {
+        state.entries = await getAllEntries();
+        renderAll();
+      } catch (error) {
+        elements.history.innerHTML = '<div class="empty-state">无法读取本地数据库。<br>请确认浏览器允许本地存储。</div>';
+        showToast("本地数据库初始化失败");
+      }
+    }
+
+    elements.input.addEventListener("input", updateEditorState);
+    elements.analyze.addEventListener("click", handleAnalyze);
+    $("#retryButton").addEventListener("click", handleAnalyze);
+    $("#manualButton").addEventListener("click", openManualModal);
+    $("#settingsButton").addEventListener("click", () => openModal("settingsModal"));
+
+    $("#clearDataButton").addEventListener("click", async () => {
+      const confirmed = window.confirm("确定清空全部日记吗？此操作无法撤销。");
+      if (!confirmed) return;
+      const secondConfirmed = window.confirm("最后确认：永久删除所有 MoodInk 日记？");
+      if (!secondConfirmed) return;
+      try {
+        await clearEntries();
+        state.entries = [];
+        state.visibleCount = PAGE_SIZE;
+        renderAll();
+        closeModal("settingsModal");
+        showToast("本地日记已全部清空");
+      } catch (_) {
+        showToast("清空失败，请稍后再试");
+      }
+    });
+
+    elements.history.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-entry-id]");
+      if (item) showDetail(item.dataset.entryId);
+    });
+
+    elements.loadMore.addEventListener("click", () => {
+      state.visibleCount += PAGE_SIZE;
+      renderHistory();
+    });
+
+    $("#manualEmotionGrid").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-emotion]");
+      if (!button) return;
+      state.selectedManualEmotion = button.dataset.emotion;
+      setupManualGrid();
+    });
+
+    $("#manualIntensity").addEventListener("input", (event) => {
+      $("#manualIntensityValue").textContent = event.target.value;
+    });
+
+    $("#saveManualButton").addEventListener("click", saveManualEntry);
+
+    document.querySelectorAll("[data-close]").forEach(button => {
+      button.addEventListener("click", () => closeModal(button.dataset.close));
+    });
+
+    document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+      backdrop.addEventListener("click", (event) => {
+        if (event.target === backdrop) closeModal(backdrop.id);
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        document.querySelectorAll(".modal-backdrop.open").forEach(modal => closeModal(modal.id));
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && !elements.analyze.disabled) {
+        handleAnalyze();
+      }
+    });
+
+    initialize();
+  </script>
+</body>
+</html>
